@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  # Metabase - Free version for drag-and-drop reports
+  metabase:
+    image: metabase/metabase:latest
+    container_name: metabase
+    ports:
+      - "3000:3000"
+    volumes:
+      - metabase-data:/metabase-data
+    environment:
+      - MB_DB_FILE=/metabase-data/metabase.db
+      - MB_JAVA_TIMEZONE=UTC
+    restart: unless-stopped
+    networks:
+      - bi-network
+
+  # Apache Superset - Alternative BI tool (optional)
+  # Uncomment to use Superset instead of or alongside Metabase
+  # superset:
+  #   image: apache/superset:latest
+  #   container_name: superset
+  #   ports:
+  #     - "8088:8088"
+  #   volumes:
+  #     - superset-data:/app/superset_home
+  #   environment:
+  #     - SUPERSET_SECRET_KEY=your-secret-key-change-in-production
+  #   command: >
+  #     bash -c "superset db upgrade &&
+  #              superset init &&
+  #              superset run -h 0.0.0.0 -p 8088"
+  #   restart: unless-stopped
+  #   networks:
+  #     - bi-network
+
+  # DuckDB Web Interface (optional - for direct SQL queries)
+  duckdb-web:
+    image: python:3.11-slim
+    container_name: duckdb-web
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    ports:
+      - "8501:8501"
+    command: >
+      bash -c "pip install streamlit duckdb polars openpyxl &&
+               streamlit run etl_pipeline/streamlit_app.py --server.address 0.0.0.0"
+    restart: unless-stopped
+    networks:
+      - bi-network
+    depends_on:
+      - metabase
+
+volumes:
+  metabase-data:
+  # superset-data:
+
+networks:
+  bi-network:
+    driver: bridge
